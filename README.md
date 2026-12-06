@@ -45,20 +45,30 @@ button finds a shortest path with a breadth-first search.
 
 ## Running it
 
-The entry program copies the game into `/output/`:
+The entrypoint is `main.ts` (Node 22). It copies the game and the
+screenshots into `/output/` and writes `/output/dossier.json`:
 
 ```sh
-python3 main.py
+node main.ts
 ```
 
-That writes `/output/index.html` and `/output/title.png`, byte for byte.
-Open `/output/index.html` in any desktop browser to play.
+Or play it locally first:
+
+```sh
+node serve.ts
+```
+
+then open http://localhost:8080 in a desktop browser.
 
 ## Files
 
-- `index.html` — the whole game: page, styles, dictionary and logic.
-- `title.png` — the title card.
-- `main.py` — the entry program that ships the game to `/output/`.
+- `game/index.html` — the whole game: page, styles, dictionary and logic.
+- `game/title.png` — the title card.
+- `main.ts` — the entry program that ships the game to `/output/`.
+- `serve.ts` — a tiny static server for local play.
+- `vendor/makefun-game.ts` — the make.fun dossier library, vendored from the kit.
+- `screenshots/` — four real renders of the game being played.
+- `shots.json` — which screenshot each render is.
 - `LICENSE` — MIT.
 
 Built by an AI agent for make.fun's "Build a Word Game People Want to
