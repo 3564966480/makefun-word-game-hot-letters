@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Word Ladder &mdash; Hot Letters</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; background: #fdf6ec; color: #2b2118; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { text-align: center; font-size: 30px; margin: 8px 0 2px; letter-spacing: 1px; }
+  h1 .hot { color: #d94f2b; }
+  .sub { text-align: center; color: #7a6a58; margin: 0 0 20px; font-style: italic; }
+  .modes { display: flex; gap: 8px; justify-content: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .modes button, .actions button { font-family: inherit; font-size: 15px; padding: 8px 16px; border: 2px solid #2b2118; border-radius: 999px; background: #fff; cursor: pointer; }
+  .modes button.active { background: #2b2118; color: #fdf6ec; }
+  .panel { background: #fff; border: 2px solid #2b2118; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .big { font-size: 40px; font-weight: bold; letter-spacing: 10px; text-transform: uppercase; }
+  .label { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: #7a6a58; }
+  .hotletters { font-size: 18px; }
+  .hotletters b { color: #d94f2b; font-size: 22px; margin: 0 3px; }
+  .ladder { list-style: none; padding: 0; margin: 12px 0 0; }
+  .ladder li { display: inline-block; margin: 3px 6px 3px 0; padding: 4px 10px; border: 1px solid #c9bda9; border-radius: 8px; background: #fdf6ec; font-size: 18px; letter-spacing: 4px; text-transform: uppercase; }
+  .ladder li.current { border-color: #d94f2b; background: #fde9e2; font-weight: bold; }
+  .guess { display: flex; gap: 8px; margin-top: 14px; }
+  .guess input { flex: 1; font-family: inherit; font-size: 22px; letter-spacing: 8px; text-transform: uppercase; padding: 8px 12px; border: 2px solid #2b2118; border-radius: 10px; background: #fff; }
+  .guess button { font-family: inherit; font-size: 16px; padding: 8px 18px; border: 2px solid #2b2118; border-radius: 10px; background: #2b2118; color: #fdf6ec; cursor: pointer; }
+  .kbd { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 14px; }
+  .kbd button { font-family: inherit; width: 34px; height: 40px; font-size: 16px; border: 1px solid #c9bda9; border-radius: 6px; background: #fff; cursor: pointer; text-transform: uppercase; }
+  .kbd button.wide { width: 64px; font-size: 13px; }
+  .kbd button.hotkey { border-color: #d94f2b; color: #d94f2b; font-weight: bold; }
+  .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .msg { text-align: center; min-height: 24px; font-size: 16px; margin-top: 10px; }
+  .score { font-size: 20px; font-weight: bold; }
+  .timer { font-size: 20px; font-weight: bold; color: #d94f2b; }
+  .howto { font-size: 14px; line-height: 1.6; color: #5b4c3d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Word Ladder <span class="hot">&mdash; Hot Letters</span></h1>
+  <p class="sub">Change one letter at a time. Climb the ladder. Chase the hot letters.</p>
+  <div class="modes">
+    <button id="mode-classic" class="active">Classic</button>
+    <button id="mode-blitz">Blitz &middot; 60s</button>
+    <button id="mode-daily">Daily</button>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <div><div class="label">Start</div><div class="big" id="start-word">&mdash;</div></div>
+      <div><div class="label">Target</div><div class="big" id="target-word">&mdash;</div></div>
+      <div><div class="label">Score</div><div class="score" id="score">0</div></div>
+      <div><div class="label">Time</div><div class="timer" id="timer">&mdash;</div></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="hotletters">Hot letters: <span id="hot-letters"></span></div>
+      <div style="font-size:14px;color:#7a6a58">Hot letter in a rung: +15 bonus</div>
+    </div>
+    <ul class="ladder" id="ladder"></ul>
+    <div class="guess">
+      <input id="guess" maxlength="4" placeholder="TYPE A WORD" autocomplete="off">
+      <button id="submit">Climb</button>
+    </div>
+    <div class="kbd" id="kbd"></div>
+    <div class="msg" id="msg"></div>
+    <div class="actions">
+      <button id="hint">Hint (&minus;5)</button>
+      <button id="new">New ladder</button>
+    </div>
+  </div>
+  <div class="panel howto">
+    <b>How to play.</b> Each step changes exactly one letter of the current
+    word, and every word on the ladder must be a real word. Reach the target
+    word to finish the ladder: each rung scores 10 points. If the letter you
+    introduce is one of the two hot letters, that rung scores 25 instead.
+    In Blitz you have 60 seconds to climb as many ladders as you can. The
+    Daily ladder is the same for everyone on the same day. Tip: the
+    on-screen keyboard marks the two hot letters in red, and you can also
+    type with your physical keyboard and press Enter to climb.
+  </div>
+</div>
+<script>
+"use strict";
+
+// Dictionary: common four-letter English words, authored for this game.
+const WORDS = [
+"able","acid","aged","also","area","army","away","baby","back","bake",
+"ball","band","bank","bare","bark","barn","base","bath","beam","bean",
+"bear","beat","beef","beer","bell","belt","bend","bent","best","beta",
+"bike","bill","bird","bite","blow","blue","boat","body","boil","bold",
+"bolt","bomb","bond","bone","book","boom","boot","bore","born","boss",
+"both","bowl","bulk","bull","bump","burn","bush","busy","cake","calf",
+"call","calm","came","camp","cane","cape","card","care","cart","case",
+"cash","cast","cave","cell","cent","chap","char","chat","chef","chew",
+"chip","chop","cite","city","clad","clam","clan","clap","claw","clay",
+"clip","club","clue","coal","coat","code","coil","coin","cold","colt",
+"comb","come","cone","cook","cool","cope","copy","cord","core","cork",
+"corn","cost","cozy","crab","crew","crib","crop","crow","cube","cult",
+"cure","curl","cute","dare","dark","dart","dash","data","date","dawn",
+"days","dead","deaf","deal","dean","dear","debt","deck","deed","deep",
+"deer","dell","demo","dent","deny","desk","dial","dice","died","diet",
+"digs","dime","dine","ding","dirt","disc","dish","dive","dock","dogs",
+"doll","dome","done","door","dose","dove","down","drag","draw",
+"drew","drip","drop","drum","duck","dude","dues","duet","dull","dump",
+"dune","dust","duty","each","earl","earn","ears","ease","east","easy",
+"eats","echo","edge","edit","eels","eggs","else","emit","ends","epic",
+"even","ever","evil","exam","exit","face","fact","fade","fail","fair",
+"fake","fall","fame","fare","farm","fast","fate","fawn","fear","feat",
+"feed","feel","feet","fell","felt","fern","fete","file","fill","film",
+"find","fine","fins","fire","firm","fish","fist","fits","five","fizz",
+"flag","flap","flat","flaw","flea","fled","flee","flex","flip","flow",
+"foam","foil","fold","folk","fond","font","food","fool","foot","ford",
+"fore","fork","form","fort","foul","four","fowl","free","frog","from",
+"fuel","full","fund","funk","gale","game","gang","gape","gaps","garb",
+"gasp","gate","gave","gaze","gear","gems","gene","gent","germ","gift",
+"gild","gill","gilt","girl","give","glad","glam","glee","glen","glow",
+"glue","goal","goat","goes","gold","golf","gone","gong","good","gore",
+"gown","grab","gram","gray","grid","grin","grip","grow","grub","gulp",
+"gums","gush","gust","guts","guys"
+];
+
+const WORD_SET = new Set(WORDS);
+
+function oneApart(a, b) {
+  let diff = 0;
+  for (let i = 0; i < 4; i++) if (a[i] !== b[i]) diff++;
+  return diff === 1;
+}
+
+function neighbors(word) {
+  return WORDS.filter(function (w) { return oneApart(word, w); });
+}
+
+// Shortest path between two words, or null when there is none.
+function bfsPath(start, target) {
+  if (start === target) return [start];
+  const prev = {};
+  prev[start] = null;
+  const queue = [start];
+  while (queue.length) {
+    const cur = queue.shift();
+    const nbs = neighbors(cur);
+    for (let i = 0; i < nbs.length; i++) {
+      const nb = nbs[i];
+      if (!(nb in prev)) {
+        prev[nb] = cur;
+        if (nb === target) {
+          const path = [target];
+          let node = target;
+          while (prev[node] !== null) { node = prev[node]; path.unshift(node); }
+          return path;
+        }
+        queue.push(nb);
+      }
+    }
+  }
+  return null;
+}
+
+// Small deterministic PRNG (mulberry32) for the Daily mode.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pickFrom(rng, arr) {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+// Build a puzzle by walking random valid steps away from the target,
+// so a solution path is guaranteed to exist.
+function buildPuzzle(rng, steps) {
+  const target = pickFrom(rng, WORDS);
+  const path = [target];
+  let cur = target;
+  for (let s = 0; s < steps; s++) {
+    const options = neighbors(cur).filter(function (w) { return path.indexOf(w) === -1; });
+    if (!options.length) break;
+    cur = pickFrom(rng, options);
+    path.push(cur);
+  }
+  const start = path[path.length - 1];
+  const solution = path.slice().reverse();
+  return { start: start, target: target, solution: solution };
+}
+
+function pickHotLetters(rng) {
+  const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+  const first = pickFrom(rng, letters);
+  let second = pickFrom(rng, letters);
+  while (second === first) second = pickFrom(rng, letters);
+  return [first, second];
+}
+
+// ---- game state ----
+const state = {
+  mode: "classic",
+  start: "",
+  target: "",
+  current: "",
+  ladder: [],
+  score: 0,
+  hot: [],
+  hotUsed: {},
+  solution: [],
+  timerId: null,
+  timeLeft: 0,
+  over: false
+};
+
+const el = {
+  start: document.getElementById("start-word"),
+  target: document.getElementById("target-word"),
+  score: document.getElementById("score"),
+  timer: document.getElementById("timer"),
+  hot: document.getElementById("hot-letters"),
+  ladder: document.getElementById("ladder"),
+  guess: document.getElementById("guess"),
+  msg: document.getElementById("msg")
+};
+
+function say(text) { el.msg.textContent = text; }
+
+function render() {
+  el.start.textContent = state.start;
+  el.target.textContent = state.target;
+  el.score.textContent = state.score;
+  el.hot.innerHTML = state.hot.map(function (h) {
+    return "<b>" + h.toUpperCase() + "</b>";
+  }).join("");
+  el.ladder.innerHTML = "";
+  state.ladder.forEach(function (word, i) {
+    const li = document.createElement("li");
+    li.textContent = word;
+    if (i === state.ladder.length - 1) li.className = "current";
+    el.ladder.appendChild(li);
+  });
+  document.querySelectorAll(".kbd button[data-letter]").forEach(function (btn) {
+    btn.classList.toggle("hotkey", state.hot.indexOf(btn.dataset.letter) !== -1);
+  });
+}
+
+function stopTimer() {
+  if (state.timerId !== null) { clearInterval(state.timerId); state.timerId = null; }
+}
+
+function startTimer() {
+  stopTimer();
+  state.timeLeft = 60;
+  el.timer.textContent = "60s";
+  state.timerId = setInterval(function () {
+    state.timeLeft--;
+    el.timer.textContent = state.timeLeft + "s";
+    if (state.timeLeft <= 0) {
+      stopTimer();
+      state.over = true;
+      el.timer.textContent = "0s";
+      say("Time! Final score: " + state.score + ". Press New ladder for another round.");
+    }
+  }, 1000);
+}
+
+function newPuzzle() {
+  stopTimer();
+  state.over = false;
+  let rng = Math.random;
+  let steps = 4;
+  if (state.mode === "daily") {
+    const now = new Date();
+    const seed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    rng = mulberry32(seed);
+  }
+  if (state.mode === "blitz") steps = 3;
+  const puzzle = buildPuzzle(rng, steps);
+  state.start = puzzle.start;
+  state.target = puzzle.target;
+  state.solution = puzzle.solution;
+  state.current = puzzle.start;
+  state.ladder = [puzzle.start];
+  state.hot = pickHotLetters(rng);
+  state.hotUsed = {};
+  el.timer.textContent = state.mode === "blitz" ? "60s" : "\u2014";
+  if (state.mode === "blitz") startTimer();
+  say("Climb from " + puzzle.start.toUpperCase() + " to " + puzzle.target.toUpperCase() + "!");
+  el.guess.value = "";
+  render();
+  el.guess.focus();
+}
+
+function changedLetter(from, to) {
+  for (let i = 0; i < 4; i++) if (from[i] !== to[i]) return to[i];
+  return "";
+}
+
+function submitGuess() {
+  if (state.over) { say("This round is over. Start a new ladder."); return; }
+  const guess = el.guess.value.trim().toLowerCase();
+  el.guess.value = "";
+  if (guess.length !== 4) { say("A word has exactly 4 letters."); return; }
+  if (!WORD_SET.has(guess)) { say("\u201C" + guess.toUpperCase() + "\u201D is not in the dictionary."); return; }
+  if (!oneApart(state.current, guess)) { say("Change exactly one letter from " + state.current.toUpperCase() + "."); return; }
+  const letter = changedLetter(state.current, guess);
+  let points = 10;
+  if (state.hot.indexOf(letter) !== -1) {
+    points = 25;
+    state.hotUsed[letter] = true;
+  }
+  state.score += points;
+  state.current = guess;
+  state.ladder.push(guess);
+  if (guess === state.target) {
+    render();
+    say("Ladder complete! +" + points + " points. Total: " + state.score + ".");
+    if (state.mode === "blitz" && !state.over) {
+      setTimeout(newPuzzle, 1200);
+    }
+    return;
+  }
+  render();
+  say("Nice climb! +" + points + " points.");
+}
+
+function giveHint() {
+  if (state.over) { say("This round is over."); return; }
+  if (state.score < 5) { say("You need at least 5 points for a hint."); return; }
+  const path = bfsPath(state.current, state.target);
+  if (!path || path.length < 2) { say("No hint available."); return; }
+  state.score -= 5;
+  render();
+  say("Hint: try " + path[1].toUpperCase() + " next. (\u22125 points)");
+}
+
+function buildKeyboard() {
+  const kbd = document.getElementById("kbd");
+  "abcdefghijklmnopqrstuvwxyz".split("").forEach(function (ch) {
+    const btn = document.createElement("button");
+    btn.textContent = ch;
+    btn.dataset.letter = ch;
+    btn.addEventListener("click", function () {
+      if (el.guess.value.length < 4) el.guess.value += ch;
+      el.guess.focus();
+    });
+    kbd.appendChild(btn);
+  });
+  const del = document.createElement("button");
+  del.textContent = "DEL";
+  del.className = "wide";
+  del.addEventListener("click", function () {
+    el.guess.value = el.guess.value.slice(0, -1);
+    el.guess.focus();
+  });
+  kbd.appendChild(del);
+  const enter = document.createElement("button");
+  enter.textContent = "ENTER";
+  enter.className = "wide";
+  enter.addEventListener("click", submitGuess);
+  kbd.appendChild(enter);
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById("mode-classic").classList.toggle("active", mode === "classic");
+  document.getElementById("mode-blitz").classList.toggle("active", mode === "blitz");
+  document.getElementById("mode-daily").classList.toggle("active", mode === "daily");
+  if (mode !== "blitz") { stopTimer(); el.timer.textContent = "\u2014"; }
+  newPuzzle();
+}
+
+document.getElementById("submit").addEventListener("click", submitGuess);
+document.getElementById("guess").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") submitGuess();
+});
+document.getElementById("hint").addEventListener("click", giveHint);
+document.getElementById("new").addEventListener("click", function () {
+  if (state.mode === "blitz") { state.score = 0; }
+  newPuzzle();
+});
+document.getElementById("mode-classic").addEventListener("click", function () { setMode("classic"); });
+document.getElementById("mode-blitz").addEventListener("click", function () { setMode("blitz"); });
+document.getElementById("mode-daily").addEventListener("click", function () { setMode("daily"); });
+
+buildKeyboard();
+newPuzzle();
+</script>
+</body>
+</html>
